@@ -9,7 +9,7 @@
 ## Workflow
 
 - The playbook runs **entirely from Ansible**:
-    - Triggers the Hetzner OS install (installimage) via API
+    - Triggers OS install (installimage)
     - Waits for SSH to be ready
     - Runs the Proxmox/bootstrap tasks on the new server (install, network, user, mail, etc.)
 
