@@ -1,0 +1,9 @@
+auto lo
+iface lo inet loopback
+
+auto {{ interface }}
+iface {{ interface }} inet static
+    address {{ main_ip }}
+    netmask {{ netmask }}
+    gateway {{ gateway }}
+    pointopoint {{ gateway }}

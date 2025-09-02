@@ -1,0 +1,55 @@
+# Hetzner Robot API Credentials
+hetzner_robot_user: "robotuser"
+hetzner_robot_password: "supersecret"
+
+# Hetzner Server Info
+server_number: "123456"
+#hetzner_hostname: "pve01.example.com"
+
+# OS Installimage
+image: "Debian-1204-bookworm-64-minimal.tar.gz"
+lang: "en"
+
+# SSH Key
+ansible_pubkey: "ssh-rsa AAAA..."
+
+# Network (should match host_vars/<main_ip>.yml if used)
+#main_ip: "88.99.11.22"
+#gateway: "88.99.11.1"
+#netmask: "255.255.255.255"
+#interface: "enp1s0"
+hetzner_hostname: "proxmox.local"
+main_ip: "192.168.122.135"
+gateway: "192.168.122.1"
+netmask: "255.255.255.0"
+interface: "enp1s0"
+
+# RAID/Partitioning
+drives:
+  - "/dev/nvme0n1"
+  - "/dev/nvme1n1"
+swraid: 1
+swraidlevel: 1
+partition_scheme:
+  - mountpoint: "/boot"
+    fstype: "ext4"
+    size: "2G"
+  - mountpoint: "/"
+    fstype: "ext4"
+    size: "all"
+
+# Proxmox: No-Subscription-Warning entfernen
+remove_no_subscription_warning: true
+
+# Ansible User
+ansible_username: "ansible"
+ansible_user_groups: ["sudo"]
+ansible_user_shell: "/bin/bash"
+
+# Postfix mail relay settings
+postfix_relayhost: "[smtp.example.com]:587"
+postfix_relayhost_user: "mailuser@example.com"
+postfix_relayhost_pass: "verysecretpassword"
+postfix_mynetworks: "127.0.0.0/8"
+postfix_from_domain: "yourdomain.example.com"
+postfix_sender: "proxmox@yourdomain.example.com"

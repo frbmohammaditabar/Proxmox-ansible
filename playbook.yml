@@ -1,0 +1,156 @@
+---
+- name: Bootstrap Proxmox on Local KVM VM
+  hosts: proxmox
+  become: true
+  vars_files:
+    - group_vars/proxmox.yml
+
+  tasks:
+    - name: Ensure dependencies for Proxmox installation
+      apt:
+        name:
+          - wget
+          - curl
+          - gnupg
+          - lsb-release
+          - sudo
+        state: present
+        update_cache: true
+
+
+    - name: Copy Proxmox GPG key to remote
+      copy:
+        src: files/proxmox-archive-keyring.gpg
+        dest: /usr/share/keyrings/proxmox-archive-keyring.gpg
+        owner: root
+        group: root
+        mode: '0644'
+
+
+    - name: Update and upgrade the system
+      apt:
+        update_cache: true
+        upgrade: dist
+
+    - name: Preseed Postfix configuration to avoid interactive prompt
+      debconf:
+        name: postfix
+        question: "postfix/main_mailer_type"
+        value: "Internet Site"
+        vtype: string
+
+    - name: Set mailname to prevent postfix interactive prompt
+      debconf:
+        name: postfix
+        question: "postfix/mailname"
+        value: "{{ ansible_fqdn }}"
+        vtype: string
+
+    - name: Disable GRUB prompt on install
+      debconf:
+        name: grub-pc
+        question: grub-pc/install_devices_empty
+        value: true
+        vtype: boolean
+
+
+    - name: Install Proxmox and required packages
+      apt:
+        name:
+          - proxmox-ve
+          - postfix
+          - mailutils
+          - open-iscsi
+          - python3-pip
+        state: present
+        update_cache: true
+
+
+    - name: Deploy network configuration
+      template:
+        src: templates/interfaces.j2
+        dest: /etc/network/interfaces
+        mode: "0644"
+      notify: Restart networking
+
+    - name: Ensure ansible user exists
+      user:
+        name: "{{ ansible_username }}"
+        shell: "{{ ansible_user_shell }}"
+        groups: "{{ ansible_user_groups }}"
+        state: present
+        create_home: true
+
+    - name: Authorize SSH key for ansible user
+      authorized_key:
+        user: "{{ ansible_username }}"
+        key: "{{ ansible_pubkey }}"
+        state: present
+        manage_dir: true
+
+
+    - name: Remove Proxmox no-subscription warning
+      shell: sed -i.bak 's|^Ext.Msg.show.*|void({});|' /usr/share/javascript/proxmox-widget-toolkit/proxmoxlib.js
+
+    - name: Configure Postfix main.cf
+      lineinfile:
+        dest: /etc/postfix/main.cf
+        regexp: '^{{ item.key }} ='
+        line: '{{ item.key }} = {{ item.value }}'
+        state: present
+      loop:
+        - key: relayhost
+          value: "{{ postfix_relayhost }}"
+        - key: smtp_sasl_auth_enable
+          value: "yes"
+        - key: smtp_sasl_password_maps
+          value: "hash:/etc/postfix/sasl_passwd"
+        - key: smtp_sasl_security_options
+          value: "noanonymous"
+        - key: smtp_tls_security_level
+          value: "may"
+        - key: smtp_tls_CAfile
+          value: "/etc/ssl/certs/ca-certificates.crt"
+        - key: myhostname
+          value: "{{ hetzner_hostname }}"
+        - key: myorigin
+          value: "{{ postfix_from_domain }}"
+        - key: mynetworks
+          value: "{{ postfix_mynetworks }}"
+        - key: inet_interfaces
+          value: "loopback-only"
+
+    - name: Add Postfix SASL password file
+      template:
+        src: templates/sasl_passwd.j2
+        dest: /etc/postfix/sasl_passwd
+        mode: "0600"
+        owner: root
+        group: root
+
+    - name: Postmap the sasl_passwd
+      command: postmap /etc/postfix/sasl_passwd
+      args:
+        creates: /etc/postfix/sasl_passwd.db
+
+    - name: Set mail sender address (generic)
+      lineinfile:
+        path: /etc/mailname
+        line: "{{ postfix_from_domain }}"
+        create: true
+
+    - name: Restart Postfix
+      service:
+        name: postfix
+        state: restarted
+
+  handlers:
+    - name: Restart networking
+      service:
+        name: networking
+        state: restarted
+
+    - name: Restart pveproxy
+      service:
+        name: pveproxy
+        state: restarted

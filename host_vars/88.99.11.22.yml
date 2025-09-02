@@ -1,0 +1,5 @@
+main_ip: "88.99.11.22"
+gateway: "88.99.11.1"
+netmask: "255.255.255.255"
+interface: "enp1s0"
+hetzner_hostname: "pve01.example.com"
